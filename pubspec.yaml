@@ -1,0 +1,54 @@
+name: kazakhstan_pastures_map
+description: Карта пастбищ Казахстана с офлайн поддержкой
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # State Management (Clean Architecture)
+  flutter_riverpod: ^2.4.9
+  riverpod_annotation: ^2.3.3
+  equatable: ^2.0.5
+  
+  # Карты
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  
+  # HTTP запросы
+  http: ^1.2.0
+  dio: ^5.4.0
+  
+  # Кэширование
+  cached_network_image: ^3.3.1
+  path_provider: ^2.1.2
+  sqflite: ^2.3.2
+  
+  # Dependency Injection
+  get_it: ^7.6.4
+  
+  # Утилиты
+  shared_preferences: ^2.2.2
+  path: ^1.8.3
+  
+  # UI улучшения
+  flutter_svg: ^2.0.9
+  shimmer: ^3.0.0
+  google_fonts: ^6.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  riverpod_generator: ^2.3.9
+  build_runner: ^2.4.7
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/data/
