@@ -68,14 +68,14 @@ class PastureRepositoryImpl implements PastureRepository {
 
       final jsonString = await rootBundle.loadString(assetPath);
       if (jsonString.isEmpty) {
-        return Error(CacheFailure('Файл assets пустой'));
+        return const Error(CacheFailure('Файл assets пустой'));
       }
 
       final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
       final features = jsonData['features'] as List?;
 
       if (features == null || features.isEmpty) {
-        return Error(CacheFailure('Нет данных в файле assets'));
+        return const Error(CacheFailure('Нет данных в файле assets'));
       }
 
       final pastures = <PastureModel>[];
@@ -106,7 +106,7 @@ class PastureRepositoryImpl implements PastureRepository {
       }
 
       if (pastures.isEmpty) {
-        return Error(CacheFailure('Не удалось распарсить данные из assets'));
+        return const Error(CacheFailure('Не удалось распарсить данные из assets'));
       }
 
       // Возвращаем как доменные сущности
@@ -158,4 +158,3 @@ class PastureRepositoryImpl implements PastureRepository {
     );
   }
 }
-

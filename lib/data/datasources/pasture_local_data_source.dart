@@ -49,10 +49,17 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
         await _loadFromAssetsIfNeeded(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          // Миграция для версии 2: убеждаемся, что таблица имеет правильную структуру
-          // Если таблица уже существует, ничего не делаем
-          // В будущем здесь можно добавить миграции данных
+        if (oldVersion < 3) {
+          // Миграция на версию 3 (поддержка MultiPolygon): пересоздаем таблицу
+          await db.execute('DROP TABLE IF EXISTS pastures');
+          await db.execute('''
+            CREATE TABLE pastures (
+              id INTEGER PRIMARY KEY,
+              name TEXT,
+              coordinates TEXT,
+              properties TEXT
+            )
+          ''');
         }
       },
     );
@@ -81,7 +88,7 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
         },
       );
     } catch (e) {
-     
+      print('loadFromAssets error: $e');
     }
   }
 
@@ -97,20 +104,27 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
           final propertiesJson = map['properties'] as String?;
           
           if (coordinatesJson != null && coordinatesJson.isNotEmpty) {
-            // Парсим координаты из JSON строки
-            final coordsData = jsonDecode(coordinatesJson) as List;
-            final coordinates = <LatLng>[];
-            for (var coord in coordsData) {
-              if (coord is List && coord.length >= 2) {
-                final lon = (coord[0] as num).toDouble();
-                final lat = (coord[1] as num).toDouble();
-                // Используем статический метод из PastureModel для обработки координат
-                final processedCoord = PastureModel.processCoordinate(lon, lat);
-                // Проверяем валидность после обработки
-                if (PastureModel.isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
-                  coordinates.add(processedCoord);
-                }
-              }
+            // Парсим координаты из JSON строки (теперь это список списков)
+            final coordsList = jsonDecode(coordinatesJson) as List;
+            final coordinates = <List<LatLng>>[];
+            
+            for (var polygonData in coordsList) {
+               if (polygonData is List) {
+                 final polygonPoints = <LatLng>[];
+                 for (var coord in polygonData) {
+                    if (coord is List && coord.length >= 2) {
+                       final lon = (coord[0] as num).toDouble();
+                       final lat = (coord[1] as num).toDouble();
+                       final processedCoord = PastureModel.processCoordinate(lon, lat);
+                       if (PastureModel.isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
+                         polygonPoints.add(processedCoord);
+                       }
+                    }
+                 }
+                 if (polygonPoints.isNotEmpty) {
+                   coordinates.add(polygonPoints);
+                 }
+               }
             }
 
             Map<String, dynamic>? properties;
@@ -169,9 +183,11 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
           final batch = txn.batch();
 
           for (var pasture in pastures) {
-            // Сериализуем координаты в JSON
+            // Сериализуем координаты в JSON (список списков)
             final coordinatesJson = jsonEncode(
-              pasture.coordinates.map((c) => [c.longitude, c.latitude]).toList(),
+              pasture.coordinates.map((polygon) => 
+                polygon.map((c) => [c.longitude, c.latitude]).toList()
+              ).toList(),
             );
             
             // Сериализуем properties в JSON
@@ -226,7 +242,7 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
   Future<Result<void>> loadFromAssets({Database? existingDb}) async {
     try {
       // Пытаемся загрузить данные из assets
-      final assetPath = 'assets/data/pastures.json';
+      const assetPath = 'assets/data/pastures.json';
       
       String jsonString;
       try {
@@ -263,13 +279,13 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
       }
 
       // Конвертируем в PastureModel с периодическими паузами для UI
+      final featuresCount = features.length;
       final pastures = <PastureModel>[];
-      int featureIndex = 0;
       int successCount = 0;
       int errorCount = 0;
-      const int batchSize = 100; // Обрабатываем по 100 features за раз
+      const int batchSize = 50; // Уменьшаем батч, так как парсинг сложнее
 
-      for (int i = 0; i < features.length; i++) {
+      for (int i = 0; i < featuresCount; i++) {
         try {
           final feature = features[i];
           if (feature is Map<String, dynamic>) {
@@ -279,9 +295,8 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
             // Если нет id в properties, используем индекс
             final properties = featureMap['properties'] as Map<String, dynamic>?;
             if (properties == null || properties.isEmpty || !properties.containsKey('id')) {
-              // Устанавливаем id напрямую в feature, если его нет
               if (featureMap['id'] == null) {
-                featureMap['id'] = featureIndex + 1;
+                featureMap['id'] = i + 1;
               }
             }
 
@@ -291,7 +306,6 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
               successCount++;
             }
           }
-          featureIndex++;
           
           // Периодически даем UI возможность обновиться
           if (i % batchSize == 0 && i > 0) {
@@ -319,9 +333,8 @@ class PastureLocalDataSourceImpl implements PastureLocalDataSource {
       );
     } on TimeoutException catch (e) {
       return Error(CacheFailure('Таймаут при загрузке из assets: $e'));
-    } catch (e, stackTrace) {
+    } catch (e) {
       return Error(CacheFailure('Ошибка загрузки из assets: $e'));
     }
   }
 }
-

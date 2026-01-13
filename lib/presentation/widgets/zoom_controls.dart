@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -36,51 +37,77 @@ class ZoomControls extends StatelessWidget {
     Widget buildButton({
       required IconData icon,
       required VoidCallback onPressed,
+      required bool isFirst,
+      required bool isLast,
     }) {
-      return SizedBox(
-        width: 44,
-        height: 44,
-        child: IconButton(
-          onPressed: onPressed,
-          icon: Icon(icon, size: 22),
-          splashRadius: 28,
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.only(
+            topLeft: isFirst ? const Radius.circular(16) : Radius.zero,
+            topRight: isFirst ? const Radius.circular(16) : Radius.zero,
+            bottomLeft: isLast ? const Radius.circular(16) : Radius.zero,
+            bottomRight: isLast ? const Radius.circular(16) : Radius.zero,
+          ),
+          child: Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              size: 20,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
         ),
       );
     }
 
-    return Material(
-      color: Colors.transparent,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x33000000),
-              offset: Offset(0, 4),
-              blurRadius: 10,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.7),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.3),
+              width: 1.5,
             ),
-          ],
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 20,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            buildButton(
-              icon: Icons.add,
-              onPressed: () => _onZoom(true),
-            ),
-            const Divider(height: 1, thickness: 1),
-            buildButton(
-              icon: Icons.remove,
-              onPressed: () => _onZoom(false),
-            ),
-          ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              buildButton(
+                icon: Icons.add,
+                onPressed: () => _onZoom(true),
+                isFirst: true,
+                isLast: false,
+              ),
+              Container(
+                height: 1,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                color: Colors.white.withOpacity(0.3),
+              ),
+              buildButton(
+                icon: Icons.remove,
+                onPressed: () => _onZoom(false),
+                isFirst: false,
+                isLast: true,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-

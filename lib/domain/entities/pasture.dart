@@ -3,7 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 class Pasture extends Equatable {
   final int id;
-  final List<LatLng> coordinates;
+  final List<List<LatLng>> coordinates;
   final String? name;
   final Map<String, dynamic>? properties;
 

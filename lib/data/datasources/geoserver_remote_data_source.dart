@@ -17,7 +17,7 @@ class GeoServerRemoteDataSourceImpl implements GeoServerRemoteDataSource {
   Future<Result<List<PastureModel>>> getPastures() async {
     try {
       
-      final url = '${AppConstants.geoserverBaseUrl}/${AppConstants.workspace}/ows'
+      const url = '${AppConstants.geoserverBaseUrl}/${AppConstants.workspace}/ows'
           '?service=WFS'
           '&version=1.0.0'
           '&request=GetFeature'
@@ -90,4 +90,3 @@ class GeoServerRemoteDataSourceImpl implements GeoServerRemoteDataSource {
     }
   }
 }
-

@@ -13,6 +13,7 @@ dependencies:
   # State Management (Clean Architecture)
   flutter_riverpod: ^2.4.9
   riverpod_annotation: ^2.3.3
+  riverpod: ^2.6.1
   equatable: ^2.0.5
   
   # Карты

@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:kazakhstan_pastures_map/data/datasources/geoserver_remote_data_source.dart';
 import 'package:kazakhstan_pastures_map/data/datasources/pasture_local_data_source.dart';
@@ -13,7 +13,7 @@ part 'injection_container.g.dart';
 
 // Dio Provider
 @riverpod
-Dio dio(DioRef ref) {
+Dio dio(Ref ref) {
   final dio = Dio();
   
   
@@ -29,18 +29,18 @@ Dio dio(DioRef ref) {
 
 
 @riverpod
-GeoServerRemoteDataSource geoServerRemoteDataSource(GeoServerRemoteDataSourceRef ref) {
+GeoServerRemoteDataSource geoServerRemoteDataSource(Ref ref) {
   return GeoServerRemoteDataSourceImpl(ref.watch(dioProvider));
 }
 
 @riverpod
-PastureLocalDataSource pastureLocalDataSource(PastureLocalDataSourceRef ref) {
+PastureLocalDataSource pastureLocalDataSource(Ref ref) {
   return PastureLocalDataSourceImpl();
 }
 
 // Repository
 @riverpod
-PastureRepository pastureRepository(PastureRepositoryRef ref) {
+PastureRepository pastureRepository(Ref ref) {
   return PastureRepositoryImpl(
     remoteDataSource: ref.watch(geoServerRemoteDataSourceProvider),
     localDataSource: ref.watch(pastureLocalDataSourceProvider),
@@ -49,17 +49,16 @@ PastureRepository pastureRepository(PastureRepositoryRef ref) {
 
 
 @riverpod
-GetPastures getPastures(GetPasturesRef ref) {
+GetPastures getPastures(Ref ref) {
   return GetPastures(ref.watch(pastureRepositoryProvider));
 }
 
 @riverpod
-DownloadPastureData downloadPastureData(DownloadPastureDataRef ref) {
+DownloadPastureData downloadPastureData(Ref ref) {
   return DownloadPastureData(ref.watch(pastureRepositoryProvider));
 }
 
 @riverpod
-CheckOfflineData checkOfflineData(CheckOfflineDataRef ref) {
+CheckOfflineData checkOfflineData(Ref ref) {
   return CheckOfflineData(ref.watch(pastureRepositoryProvider));
 }
-

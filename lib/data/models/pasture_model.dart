@@ -52,11 +52,7 @@ class PastureModel extends Pasture {
   }
 
   factory PastureModel.fromJson(Map<String, dynamic> json) {
-    const bool debugLogging = false; // включите true для отладки координат
-
-    final coordinates = <LatLng>[];
-    int skippedCoords = 0;
-    int totalCoords = 0;
+    final coordinates = <List<LatLng>>[];
     
     // Парсинг GeoJSON геометрии
     if (json['geometry'] != null && json['geometry']['coordinates'] != null) {
@@ -65,56 +61,29 @@ class PastureModel extends Pasture {
       
       if (geometryType == 'Polygon' && coords is List) {
         // Для Polygon: coordinates[0] - внешнее кольцо
-        final ring = coords[0] as List;
-        for (var coord in ring) {
-          if (coord is List && coord.length >= 2) {
-            // GeoJSON формат: [longitude, latitude]
-            final lon = (coord[0] as num).toDouble();
-            final lat = (coord[1] as num).toDouble();
-            totalCoords++;
-            final processedCoord = processCoordinate(lon, lat);
-            // Проверяем валидность после обработки
-            if (isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
-              coordinates.add(processedCoord);
-            } else {
-              skippedCoords++;
-            }
+        if (coords.isNotEmpty && coords[0] is List) {
+          final ring = coords[0] as List;
+          final polygonPoints = _parseRing(ring, (_) {});
+          if (polygonPoints.isNotEmpty) {
+            coordinates.add(polygonPoints);
           }
         }
       } else if (geometryType == 'MultiPolygon' && coords is List) {
         // Для MultiPolygon: обрабатываем все полигоны
         for (var polygon in coords) {
-          if (polygon is List && polygon.isNotEmpty) {
+          if (polygon is List && polygon.isNotEmpty && polygon[0] is List) {
             // Берем внешнее кольцо каждого полигона (первый элемент - внешнее кольцо)
             final ring = polygon[0] as List;
-            for (var coord in ring) {
-              if (coord is List && coord.length >= 2) {
-                // GeoJSON формат: [longitude, latitude]
-                final lon = (coord[0] as num).toDouble();
-                final lat = (coord[1] as num).toDouble();
-                totalCoords++;
-                final processedCoord = processCoordinate(lon, lat);
-                // Проверяем валидность после обработки
-                if (isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
-                  coordinates.add(processedCoord);
-                } else {
-                  skippedCoords++;
-                }
-              }
+            final polygonPoints = _parseRing(ring, (_) {});
+            if (polygonPoints.isNotEmpty) {
+              coordinates.add(polygonPoints);
             }
           }
         }
       }
     }
     
-    // Минимизируем логирование, чтобы не перегружать симулятор
-    if (debugLogging) {
-      if (coordinates.isEmpty && totalCoords > 0) {
-        print('⚠️ PastureModel: Все $totalCoords координат были отфильтрованы для feature ${json['id']}');
-      } else if (coordinates.isNotEmpty) {
-        print('✅ PastureModel: Обработано ${coordinates.length} из $totalCoords координат для feature ${json['id']}');
-      }
-    }
+    
 
     // Получаем ID из properties
     final properties = json['properties'] as Map<String, dynamic>?;
@@ -154,12 +123,35 @@ class PastureModel extends Pasture {
     );
   }
 
+  static List<LatLng> _parseRing(List ring, Function(bool) onProcessed) {
+    final points = <LatLng>[];
+    for (var coord in ring) {
+      if (coord is List && coord.length >= 2) {
+        // GeoJSON формат: [longitude, latitude]
+        final lon = (coord[0] as num).toDouble();
+        final lat = (coord[1] as num).toDouble();
+        final processedCoord = processCoordinate(lon, lat);
+        // Проверяем валидность после обработки
+        if (isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
+          points.add(processedCoord);
+          onProcessed(true);
+        } else {
+          onProcessed(false);
+        }
+      }
+    }
+    return points;
+  }
+
   // Сериализация для сохранения в БД
   Map<String, dynamic> toJson() {
     return {
       'id': id,
       'name': name,
-      'coordinates': coordinates.map((c) => [c.longitude, c.latitude]).toList(),
+      // Сериализуем как список списков координат
+      'coordinates': coordinates.map((polygon) => 
+        polygon.map((c) => [c.longitude, c.latitude]).toList()
+      ).toList(),
       'properties': properties,
     };
   }
@@ -167,18 +159,25 @@ class PastureModel extends Pasture {
   // Создание из JSON строки (для БД)
   factory PastureModel.fromJsonString(String jsonString) {
     final json = jsonDecode(jsonString) as Map<String, dynamic>;
-    final coordinates = <LatLng>[];
+    final coordinates = <List<LatLng>>[];
     
     if (json['coordinates'] != null) {
-      final coords = json['coordinates'] as List;
-      for (var coord in coords) {
-        if (coord is List && coord.length >= 2) {
-          final lon = (coord[0] as num).toDouble();
-          final lat = (coord[1] as num).toDouble();
-          final processedCoord = processCoordinate(lon, lat);
-          // Проверяем валидность после обработки
-          if (isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
-            coordinates.add(processedCoord);
+      final coordsList = json['coordinates'] as List;
+      for (var polygonData in coordsList) {
+        if (polygonData is List) {
+          final polygonPoints = <LatLng>[];
+          for (var coord in polygonData) {
+            if (coord is List && coord.length >= 2) {
+              final lon = (coord[0] as num).toDouble();
+              final lat = (coord[1] as num).toDouble();
+              final processedCoord = processCoordinate(lon, lat);
+              if (isValidWgs84(processedCoord.latitude, processedCoord.longitude)) {
+                polygonPoints.add(processedCoord);
+              }
+            }
+          }
+          if (polygonPoints.isNotEmpty) {
+            coordinates.add(polygonPoints);
           }
         }
       }
@@ -197,4 +196,3 @@ class PastureModel extends Pasture {
     return jsonEncode(toJson());
   }
 }
-

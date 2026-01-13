@@ -5,6 +5,5 @@ class AppConstants {
   static const String burdenLayer = 'burden_pasture';
   
   static const String databaseName = 'pastures.db';
-  static const int databaseVersion = 2; // Увеличена версия для миграции схемы БД
+  static const int databaseVersion = 3; // Миграция для поддержки MultiPolygon и пересоздания таблицы
 }
-
